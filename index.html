@@ -4,7 +4,34 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>APS IRON-SHIELD | Cyber Defense HUD</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com">
+async function ironShieldPost(endpoint, payload) {
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (typeof addLog === "function") addLog("API erro " + res.status + ": " + (data.error || "falha"), "text-amber-400");
+      return data;
+    }
+    if (data.telegram) {
+      if (data.telegram.sent) {
+        if (typeof addLog === "function") addLog("Telegram: alerta enviado com sucesso.", "text-emerald-400");
+      } else {
+        if (typeof addLog === "function") addLog("Telegram não enviou: " + (data.telegram.reason || "erro"), "text-amber-400");
+      }
+    }
+    return data;
+  } catch (err) {
+    if (typeof addLog === "function") addLog("Falha de conexão com backend: " + err.message, "text-rose-400");
+    return null;
+  }
+}
+
+</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
