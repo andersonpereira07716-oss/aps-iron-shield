@@ -310,6 +310,42 @@
       const btnNeutralize = document.getElementById('btn-neutralize');
 
       let blockedCount = 142;
+
+      const API_BASE = 'http://127.0.0.1:8081';
+
+      async function sendAlertApi(title, ip, level, details = '') {
+        try {
+          const res = await fetch(`${API_BASE}/api/alert`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, ip, level, details })
+          });
+          const data = await res.json();
+          if (data.telegram && data.telegram.sent) {
+            addLog('Telegram: alerta enviado com sucesso.', 'text-emerald-400');
+          } else {
+            addLog('API respondeu, mas Telegram não enviou: ' + ((data.telegram && data.telegram.reason) || 'verifique token/chat_id'), 'text-amber-300');
+          }
+        } catch (err) {
+          addLog('API Python offline — exibindo apenas simulação local.', 'text-slate-400');
+        }
+      }
+
+      async function runScanApi(target = '127.0.0.1', ports = [22, 80, 443, 8080, 8081]) {
+        try {
+          const res = await fetch(`${API_BASE}/api/scan`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target, ports })
+          });
+          const data = await res.json();
+          const abertas = (data.open_ports && data.open_ports.length) ? data.open_ports.join(', ') : 'nenhuma';
+          addLog(`Varredura em ${data.target}: portas abertas [${abertas}].`, 'text-cyan-300');
+        } catch (err) {
+          addLog('API Python offline durante a varredura.', 'text-slate-400');
+        }
+      }
+
       let activeThreats = 0;
 
       const alertsData = [
@@ -380,13 +416,9 @@
 
       // Varredura
       document.getElementById('btn-scan').addEventListener('click', () => {
-        addLog('Iniciando varredura profunda na sub-rede corporativa...', 'text-cyan-300');
-        toast('Varredura de rede iniciada', 'info');
-        setTimeout(() => addLog('Portas 22, 80, 443, 8080 verificadas — headers CSP validados.', 'text-slate-300'), 700);
-        setTimeout(() => {
-          addLog('Varredura concluída: nenhuma porta exposta indevidamente.', 'text-emerald-400');
-          toast('Varredura concluída sem falhas críticas', 'success');
-        }, 1500);
+        addLog('Iniciando varredura na rede local...', 'text-cyan-300');
+        toast('Varredura iniciada', 'info');
+        runScanApi('127.0.0.1', [22, 80, 443, 8080, 8081]);
       });
 
       // Simular Ataque
@@ -408,6 +440,7 @@
         renderAlerts();
         addLog('ALERTA VERMELHO: Tráfego anômalo detectado de 198.51.100.77!', 'text-red-400');
         toast('Intrusão detectada no perímetro!', 'danger');
+        sendAlertApi('Ataque DDoS / Injeção Simulada', '198.51.100.77', 'critico', 'Disparado pelo HUD APS IRON-SHIELD');
       });
 
       // Neutralizar
