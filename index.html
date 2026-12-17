@@ -226,7 +226,7 @@ async function ironShieldPost(endpoint, payload) {
 
           <div class="glass-panel rounded-2xl p-4 flex-1 flex flex-col min-h-[270px]">
             <div class="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-3">
-              <span class="font-mono-hud text-xs text-cyan-300">TERMINAL TÁTICO // APS-JARVIS</span>
+              <span class="font-mono-hud text-xs text-cyan-300">TERMINAL TÁTICO // APS IRON-SHIELD</span>
               <button id="btn-clear-log" class="text-[11px] text-slate-400 hover:text-cyan-300 cursor-pointer">Limpar</button>
             </div>
             <div id="hud-terminal" class="terminal-scroll font-mono-hud text-xs space-y-1.5 overflow-y-auto max-h-60 pr-1">
@@ -530,5 +530,29 @@ async function ironShieldPost(endpoint, payload) {
       renderAlerts();
     })();
   </script>
+
+<section id="aps-iron-shield-v2" style="max-width:980px;margin:28px auto;padding:22px;border:1px solid rgba(34,211,238,0.28);border-radius:14px;background:rgba(9,15,28,0.92);color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,0.45);">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+    <div>
+      <span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.06em;background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(52,211,153,0.35);">APS IRON-SHIELD • SAAS MVP</span>
+      <h2 style="margin:8px 0 4px;font-size:21px;color:#f8fafc;">Planos, Pix & Atendimento Direto</h2>
+      <p style="margin:0;font-size:13px;color:#94a3b8;">Ativação imediata após confirmação do Pix (<strong>pereiraanderson0568@gmail.com</strong>) ou via WhatsApp <strong>(83) 99876-5554</strong>.</p>
+    </div>
+    <button type="button" onclick="if(navigator.clipboard){navigator.clipboard.writeText('pereiraanderson0568@gmail.com');} if(typeof addLog==='function'){addLog('Chave Pix copiada: pereiraanderson0568@gmail.com','text-cyan-400');}" style="padding:9px 14px;border-radius:9px;border:1px solid rgba(34,211,238,0.45);background:rgba(8,145,178,0.22);color:#67e8f9;font-weight:600;font-size:13px;cursor:pointer;">Copiar Pix</button>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">
+    <div style="padding:16px;border-radius:11px;border:1px solid rgba(148,163,184,0.22);background:rgba(2,6,23,0.72);">
+      <div style="font-size:15px;font-weight:700;color:#f1f5f9;">Plano Essencial — R$ 97/mês</div>
+      <p style="margin:8px 0 14px;font-size:13px;color:#cbd5e1;line-height:1.45;">Monitoramento de perímetro, varredura de portas e alertas em tempo real no Telegram.</p>
+      <button type="button" onclick="if(navigator.clipboard){navigator.clipboard.writeText('Olá Anderson, quero ativar o Plano Essencial (R$ 97/mês) do APS IRON-SHIELD. Segue o comprovante do Pix.');} if(typeof addLog==='function'){addLog('Mensagem do Plano Essencial copiada para o WhatsApp.','text-emerald-400');}" style="padding:8px 12px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:600;font-size:13px;cursor:pointer;">Copiar Mensagem Essencial</button>
+    </div>
+    <div style="padding:16px;border-radius:11px;border:1px solid rgba(52,211,153,0.45);background:rgba(2,6,23,0.72);">
+      <div style="font-size:15px;font-weight:700;color:#34d399;">Plano Pro — R$ 247/mês</div>
+      <p style="margin:8px 0 14px;font-size:13px;color:#cbd5e1;line-height:1.45;">Resposta tática com neutralização, logs de eventos e suporte direto para sua operação.</p>
+      <a href="https://wa.me/5583998765554?text=Ol%C3%A1%20Anderson%2C%20quero%20contratar%20o%20APS%20IRON-SHIELD%20Pro" target="_blank" rel="noopener" style="display:inline-block;padding:8px 13px;border-radius:8px;background:#10b981;color:#022c22;font-weight:700;font-size:13px;text-decoration:none;">Falar no WhatsApp</a>
+    </div>
+  </div>
+</section>
+
 </body>
 </html>

@@ -44,6 +44,20 @@ def send_telegram_alert(text: str) -> dict:
         return {"sent": False, "reason": str(exc)}
 
 
+
+import time as _is_time
+_IS_LAST_HIT = {}
+IRON_SHIELD_RATE_WINDOW = 6
+
+def _iron_shield_allow(client_ip, bucket):
+    now = _is_time.time()
+    key = f"{client_ip}:{bucket}"
+    prev = _IS_LAST_HIT.get(key, 0.0)
+    if now - prev < IRON_SHIELD_RATE_WINDOW:
+        return False, int(IRON_SHIELD_RATE_WINDOW - (now - prev)) + 1
+    _IS_LAST_HIT[key] = now
+    return True, 0
+
 class IronShieldHandler(BaseHTTPRequestHandler):
     def _send_json(self, code: int, payload: dict):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
