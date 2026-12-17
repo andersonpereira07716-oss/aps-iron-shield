@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: aps-iron-shield
+    env: python
+    buildCommand: ""
+    startCommand: "python3 backend/server.py"
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
