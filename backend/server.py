@@ -79,6 +79,126 @@ def _log_event(kind, title, details=""):
     except Exception:
         pass
 
+
+# === APS IRON-SHIELD UPGRADE (4 CAMADAS) ===
+import os as _os_up
+import sqlite3 as _sq_up
+import hashlib as _hl_up
+import time as _tm_up
+import json as _js_up
+import datetime as _dt_up
+from urllib.parse import urlparse as _up_up, parse_qs as _pq_up
+from pathlib import Path as _Pt_up
+
+_BASE_DIR_UP = _Pt_up(__file__).resolve().parent.parent
+_DATA_DIR_UP = _BASE_DIR_UP / "data"
+_DATA_DIR_UP.mkdir(parents=True, exist_ok=True)
+_DB_PATH_UP = _DATA_DIR_UP / "iron_shield.db"
+_JSONL_PATH_UP = _DATA_DIR_UP / "events.jsonl"
+_DEDUP_CACHE_UP = {}
+_DEDUP_WINDOW_SEC = int(_os_up.getenv("ALERT_DEDUP_SECONDS", "60"))
+_API_KEY_UP = _os_up.getenv("IRON_SHIELD_API_KEY", "").strip()
+
+def _init_db_up():
+    with _sq_up.connect(_DB_PATH_UP) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts TEXT NOT NULL,
+                epoch INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                title TEXT NOT NULL,
+                source_ip TEXT NOT NULL,
+                details TEXT NOT NULL,
+                plan_tier TEXT NOT NULL DEFAULT 'mvp'
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_events_sev ON events(severity)")
+        conn.commit()
+
+def _record_event_up(kind, title, details="", source_ip="unknown", severity="info", plan_tier="mvp"):
+    _init_db_up()
+    now_dt = _dt_up.datetime.now()
+    ts_str = now_dt.strftime("%d/%m/%Y %H:%M:%S")
+    epoch_int = int(_tm_up.time())
+    sev_clean = str(severity or "info").lower()
+    if sev_clean not in ("info", "low", "medium", "high", "critical"):
+        sev_clean = "info"
+    entry = {
+        "ts": ts_str,
+        "epoch": epoch_int,
+        "kind": str(kind),
+        "severity": sev_clean,
+        "title": str(title),
+        "source_ip": str(source_ip),
+        "details": str(details),
+        "plan_tier": str(plan_tier or "mvp"),
+    }
+    with _sq_up.connect(_DB_PATH_UP) as conn:
+        cur = conn.execute(
+            "INSERT INTO events (ts, epoch, kind, severity, title, source_ip, details, plan_tier) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (entry["ts"], entry["epoch"], entry["kind"], entry["severity"], entry["title"], entry["source_ip"], entry["details"], entry["plan_tier"]),
+        )
+        entry["id"] = cur.lastrowid
+        conn.commit()
+    try:
+        with _JSONL_PATH_UP.open("a", encoding="utf-8") as f:
+            f.write(_js_up.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+    return entry
+
+def _should_dedup_alert_up(title, severity, details):
+    now = _tm_up.time()
+    raw = f"{title}|{severity}|{details}".encode("utf-8")
+    digest = _hl_up.sha256(raw).hexdigest()
+    prev = _DEDUP_CACHE_UP.get(digest, 0)
+    if (now - prev) < _DEDUP_WINDOW_SEC:
+        return True, int(_DEDUP_WINDOW_SEC - (now - prev))
+    _DEDUP_CACHE_UP[digest] = now
+    return False, 0
+
+def _query_events_up(kind="", severity="", q="", limit=50):
+    _init_db_up()
+    try:
+        lim = max(1, min(int(limit), 500))
+    except Exception:
+        lim = 50
+    clauses = []
+    params = []
+    if kind:
+        clauses.append("kind = ?")
+        params.append(kind)
+    if severity:
+        clauses.append("severity = ?")
+        params.append(severity.lower())
+    if q:
+        clauses.append("(LOWER(title) LIKE ? OR LOWER(details) LIKE ? OR LOWER(source_ip) LIKE ?)")
+        like = f"%{q.lower()}%"
+        params.extend([like, like, like])
+    where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    sql = f"SELECT id, ts, epoch, kind, severity, title, source_ip, details, plan_tier FROM events {where_sql} ORDER BY id DESC LIMIT ?"
+    params.append(lim)
+    with _sq_up.connect(_DB_PATH_UP) as conn:
+        conn.row_factory = _sq_up.Row
+        rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+        total = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        by_kind = {r[0]: r[1] for r in conn.execute("SELECT kind, COUNT(*) FROM events GROUP BY kind").fetchall()}
+        by_sev = {r[0]: r[1] for r in conn.execute("SELECT severity, COUNT(*) FROM events GROUP BY severity").fetchall()}
+    return rows, {"total_events": total, "by_kind": by_kind, "by_sev": by_sev, "dedup_window_sec": _DEDUP_WINDOW_SEC, "auth_enabled": bool(_API_KEY_UP)}
+
+def _authorized_up(handler):
+    if not _API_KEY_UP:
+        return True
+    provided = (handler.headers.get("X-API-Key") or "").strip()
+    auth_hdr = (handler.headers.get("Authorization") or "").strip()
+    if auth_hdr.lower().startswith("bearer "):
+        provided = auth_hdr[7:].strip()
+    return provided == _API_KEY_UP
+# === FIM BLOCO UPGRADE ===
+
 class IronShieldHandler(BaseHTTPRequestHandler):
     def _send_json(self, code: int, payload: dict):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -106,6 +226,27 @@ class IronShieldHandler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True})
 
     def do_GET(self):
+        _parsed_up = _up_up(self.path)
+        if _parsed_up.path == "/api/logs":
+            _qs = _pq_up(_parsed_up.query)
+            _rows, _ = _query_events_up(
+                kind=(_qs.get("kind", [""])[0]).strip(),
+                severity=(_qs.get("severity", [""])[0]).strip(),
+                q=(_qs.get("q", [""])[0]).strip(),
+                limit=(_qs.get("limit", ["50"])[0]).strip(),
+            )
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(_js_up.dumps({"ok": True, "count": len(_rows), "events": _rows}, ensure_ascii=False).encode("utf-8"))
+            return
+        if _parsed_up.path == "/api/stats":
+            _, _stats = _query_events_up(limit=1)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(_js_up.dumps({"ok": True, "stats": _stats}, ensure_ascii=False).encode("utf-8"))
+            return
         if self.path == "/api/logs":
             lines = APS_EVENT_LOG_FILE.read_text(encoding="utf-8").splitlines()[-20:] if APS_EVENT_LOG_FILE.exists() else []
             items = []
@@ -131,6 +272,12 @@ class IronShieldHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Rota não encontrada"})
 
     def do_POST(self):
+        if not _authorized_up(self):
+            self.send_response(401)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(_js_up.dumps({"ok": False, "error": "Unauthorized: invalid or missing API key"}, ensure_ascii=False).encode("utf-8"))
+            return
         path = self.path.split("?", 1)[0]
         length = int(self.headers.get("Content-Length", 0))
         raw = self.rfile.read(length).decode("utf-8") if length else "{}"
@@ -141,7 +288,7 @@ class IronShieldHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/alert":
-            _log_event("alert", "Alerta enviado", self.client_address[0])
+            _dedup, _rem = _should_dedup_alert_up("Alerta enviado", "info", self.client_address[0]); _record_event_up("alert", "Alerta enviado", details=f"ip={self.client_address[0]} dedup_suppressed={_dedup} remaining_sec={_rem}", source_ip=self.client_address[0], severity="medium" if not _dedup else "info")
             title = data.get("title", "Evento de segurança")
             ip = data.get("ip", "N/A")
             level = data.get("level", "medio")
@@ -161,7 +308,7 @@ class IronShieldHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/scan":
-            _log_event("scan", "Varredura executada", self.client_address[0])
+            _record_event_up("scan", "Varredura executada", details=f"ip={self.client_address[0]}", source_ip=self.client_address[0], severity="info")
             target = data.get("target", "127.0.0.1")
             ports = data.get("ports", [22, 80, 443, 8080, 8081])[:20]
             open_ports = []
