@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APS IRON-SHIELD | Cyber Defense HUD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #030712;
+      --panel: rgba(15, 23, 42, 0.72);
+      --cyan: #06b6d4;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --crimson: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.14), transparent 45%),
+        linear-gradient(rgba(6, 182, 212, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(6, 182, 212, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-hud { font-family: 'Orbitron', sans-serif; }
+    .font-mono-hud { font-family: 'JetBrains Mono', monospace; }
+    .glass-panel {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(6, 182, 212, 0.28);
+      box-shadow: 0 0 24px rgba(6, 182, 212, 0.08), inset 0 0 12px rgba(6, 182, 212, 0.04);
+    }
+    .glass-danger {
+      border-color: rgba(239, 68, 68, 0.65) !important;
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.25), inset 0 0 14px rgba(239, 68, 68, 0.12) !important;
+    }
+    .arc-reactor {
+      position: relative;
+      width: 170px;
+      height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+    }
+    .arc-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 2px solid transparent;
+    }
+    .arc-outer {
+      width: 170px;
+      height: 170px;
+      border-top-color: var(--cyan);
+      border-bottom-color: var(--cyan);
+      animation: spin-cw 8s linear infinite;
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.45);
+    }
+    .arc-mid {
+      width: 132px;
+      height: 132px;
+      border: 3px dashed rgba(6, 182, 212, 0.75);
+      animation: spin-ccw 12s linear infinite;
+    }
+    .arc-inner {
+      width: 96px;
+      height: 96px;
+      border-left-color: #67e8f9;
+      border-right-color: #67e8f9;
+      border-width: 4px;
+      animation: spin-cw 4s linear infinite;
+    }
+    .arc-core {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #e0f2fe 0%, #06b6d4 55%, #0e7490 100%);
+      box-shadow: 0 0 28px #06b6d4, 0 0 55px rgba(6, 182, 212, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 900;
+      color: #030712;
+      transition: all 0.4s ease;
+    }
+    .threat-active .arc-outer { border-top-color: var(--crimson); border-bottom-color: var(--crimson); box-shadow: 0 0 22px rgba(239,68,68,0.65); animation-duration: 2.5s; }
+    .threat-active .arc-mid { border-color: rgba(239,68,68,0.8); animation-duration: 4s; }
+    .threat-active .arc-inner { border-left-color: #fca5a5; border-right-color: #fca5a5; animation-duration: 1.5s; }
+    .threat-active .arc-core { background: radial-gradient(circle, #fee2e2 0%, #ef4444 55%, #991b1b 100%); box-shadow: 0 0 32px #ef4444, 0 0 65px rgba(239,68,68,0.8); color: #fff; }
+    @keyframes spin-cw { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spin-ccw { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    #toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 90vw;
+    }
+    .toast {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      backdrop-filter: blur(10px);
+      animation: slideIn 0.25s ease;
+    }
+    @keyframes slideIn { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .terminal-scroll::-webkit-scrollbar { width: 5px; }
+    .terminal-scroll::-webkit-scrollbar-thumb { background: rgba(6, 182, 212, 0.4); border-radius: 4px; }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- Header HUD -->
+  <header class="sticky top-0 z-40 glass-panel border-x-0 border-t-0">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center">
+          <span class="font-hud text-cyan-300 font-black text-sm">APS</span>
+        </div>
+        <div>
+          <h1 class="font-hud text-base sm:text-lg font-bold tracking-wider text-cyan-300">IRON-SHIELD <span class="text-xs text-slate-400 font-normal">v1.0 MVP</span></h1>
+          <p class="text-[11px] text-slate-400 font-mono-hud">DEFESA CIBERNÉTICA CORPORATIVA</p>
+        </div>
+      </div>
+      <nav class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+        <button data-tab="hud" class="tab-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 transition">HUD Defesa</button>
+        <button data-tab="alertas" class="tab-btn px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 border border-transparent transition">Alertas</button>
+        <button data-tab="planos" class="tab-btn px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 border border-transparent transition">Planos SaaS</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 mt-6">
+
+    <!-- ABA 1: HUD PRINCIPAL -->
+    <section id="tab-hud" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Reator Arc -->
+        <div id="reactor-card" class="glass-panel rounded-2xl p-6 flex flex-col items-center justify-between text-center">
+          <div class="w-full flex justify-between items-center text-xs font-mono-hud text-slate-400 mb-4">
+            <span>REATOR ARC</span>
+            <span id="status-badge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">ONLINE</span>
+          </div>
+          <div id="arc-wrapper" class="arc-reactor my-2">
+            <div class="arc-ring arc-outer"></div>
+            <div class="arc-ring arc-mid"></div>
+            <div class="arc-ring arc-inner"></div>
+            <div id="arc-core-label" class="arc-core">100%</div>
+          </div>
+          <p id="status-desc" class="text-sm text-cyan-200 mt-4 font-medium">Perímetro corporativo seguro. Nenhuma intrusão ativa.</p>
+          <div class="grid grid-cols-2 gap-2 w-full mt-5">
+            <button id="btn-scan" class="py-2.5 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-hud tracking-wide transition cursor-pointer">
+              VARREDURA
+            </button>
+            <button id="btn-simulate" class="py-2.5 px-3 rounded-lg bg-red-600/80 hover:bg-red-500 text-xs font-hud tracking-wide transition cursor-pointer">
+              SIMULAR ATAQUE
+            </button>
+          </div>
+          <button id="btn-neutralize" class="w-full mt-2 py-2.5 px-3 rounded-lg bg-emerald-600/30 border border-emerald-400/50 text-emerald-300 hover:bg-emerald-600/50 text-xs font-hud tracking-wide transition cursor-pointer hidden">
+            ATIVAR ESCUDO & NEUTRALIZAR
+          </button>
+        </div>
+
+        <!-- Métricas + Terminal HUD -->
+        <div class="lg:col-span-2 flex flex-col gap-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="glass-panel rounded-xl p-3">
+              <p class="text-[11px] text-slate-400 font-mono-hud">INTEGRIDADE</p>
+              <p id="metric-integrity" class="font-hud text-xl text-cyan-300 mt-1">100%</p>
+            </div>
+            <div class="glass-panel rounded-xl p-3">
+              <p class="text-[11px] text-slate-400 font-mono-hud">AMEAÇAS</p>
+              <p id="metric-threats" class="font-hud text-xl text-emerald-300 mt-1">0</p>
+            </div>
+            <div class="glass-panel rounded-xl p-3">
+              <p class="text-[11px] text-slate-400 font-mono-hud">BLOQUEIOS</p>
+              <p id="metric-blocked" class="font-hud text-xl text-amber-300 mt-1">142</p>
+            </div>
+            <div class="glass-panel rounded-xl p-3">
+              <p class="text-[11px] text-slate-400 font-mono-hud">ENDPOINTS</p>
+              <p class="font-hud text-xl text-slate-100 mt-1">24/24</p>
+            </div>
+          </div>
+
+          <div class="glass-panel rounded-2xl p-4 flex-1 flex flex-col min-h-[270px]">
+            <div class="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-3">
+              <span class="font-mono-hud text-xs text-cyan-300">TERMINAL TÁTICO // APS-JARVIS</span>
+              <button id="btn-clear-log" class="text-[11px] text-slate-400 hover:text-cyan-300 cursor-pointer">Limpar</button>
+            </div>
+            <div id="hud-terminal" class="terminal-scroll font-mono-hud text-xs space-y-1.5 overflow-y-auto max-h-60 pr-1">
+              <p class="text-cyan-400">[07:22:01] Sistema APS IRON-SHIELD inicializado com sucesso.</p>
+              <p class="text-emerald-400">[07:22:02] Firewall de camada 7 e detecção de anomalias ativos.</p>
+              <p class="text-slate-400">[07:22:03] Monitorando 24 endpoints da rede corporativa...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: ALERTAS -->
+    <section id="tab-alertas" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-hud text-lg text-cyan-300">HISTÓRICO DE ALERTAS</h2>
+        <div class="flex gap-2 text-xs">
+          <button data-filter="todos" class="filter-btn px-3 py-1 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 cursor-pointer">Todos</button>
+          <button data-filter="critico" class="filter-btn px-3 py-1 rounded bg-slate-800 text-slate-300 cursor-pointer">Críticos</button>
+          <button data-filter="medio" class="filter-btn px-3 py-1 rounded bg-slate-800 text-slate-300 cursor-pointer">Médios</button>
+          <button data-filter="resolvido" class="filter-btn px-3 py-1 rounded bg-slate-800 text-slate-300 cursor-pointer">Resolvidos</button>
+        </div>
+      </div>
+      <div id="alerts-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ABA 3: PLANOS SAAS (MONETIZAÇÃO) -->
+    <section id="tab-planos" class="hidden space-y-6">
+      <div class="text-center max-w-2xl mx-auto">
+        <h2 class="font-hud text-xl sm:text-2xl text-cyan-300">PLANOS CORPORATIVOS IRON-SHIELD</h2>
+        <p class="text-sm text-slate-400 mt-2">Proteja sua empresa contra invasões, phishing e ransomware com monitoramento 24/7.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <p class="font-hud text-xs text-slate-400">STARTER</p>
+            <h3 class="text-2xl font-bold mt-2">R$ 197<span class="text-sm font-normal text-slate-400">/mês</span></h3>
+            <ul class="mt-4 space-y-2 text-sm text-slate-300">
+              <li>• Até 10 dispositivos protegidos</li>
+              <li>• Varredura diária automatizada</li>
+              <li>• Alertas em tempo real no Telegram</li>
+            </ul>
+          </div>
+          <button data-plan="Starter - R$ 197/mês" class="buy-btn w-full mt-6 py-2.5 rounded-lg bg-cyan-600/30 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-600/50 font-semibold text-sm transition cursor-pointer">Assinar via Pix</button>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between border-cyan-400 shadow-[0_0_30px_rgba(6,182,212,0.2)]">
+          <div>
+            <div class="flex justify-between items-center">
+              <p class="font-hud text-xs text-cyan-300">MARK VII PRO</p>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">MAIS VENDIDO</span>
+            </div>
+            <h3 class="text-2xl font-bold mt-2">R$ 497<span class="text-sm font-normal text-slate-400">/mês</span></h3>
+            <ul class="mt-4 space-y-2 text-sm text-slate-300">
+              <li>• Até 50 dispositivos protegidos</li>
+              <li>• Defesa ativa e bloqueio de IPs</li>
+              <li>• Relatórios semanais de vulnerabilidade</li>
+              <li>• Suporte prioritário via WhatsApp</li>
+            </ul>
+          </div>
+          <button data-plan="Mark VII Pro - R$ 497/mês" class="buy-btn w-full mt-6 py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition cursor-pointer">Assinar via Pix</button>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <p class="font-hud text-xs text-amber-300">ENTERPRISE</p>
+            <h3 class="text-2xl font-bold mt-2">R$ 997<span class="text-sm font-normal text-slate-400">/mês</span></h3>
+            <ul class="mt-4 space-y-2 text-sm text-slate-300">
+              <li>• Dispositivos ilimitados</li>
+              <li>• Auditoria de rede dedicada</li>
+              <li>• Resposta a incidentes em até 15 min</li>
+              <li>• Painel personalizado (White-label)</li>
+            </ul>
+          </div>
+          <button data-plan="Enterprise - R$ 997/mês" class="buy-btn w-full mt-6 py-2.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/35 font-semibold text-sm transition cursor-pointer">Assinar via Pix</button>
+        </div>
+      </div>
+
+      <!-- Checkout Pix -->
+      <div id="pix-box" class="glass-panel rounded-2xl p-6 max-w-xl mx-auto hidden border-emerald-400/50">
+        <h3 class="font-hud text-base text-emerald-300">CHECKOUT RÁPIDO VIA PIX</h3>
+        <p id="selected-plan-text" class="text-sm text-slate-300 mt-1"></p>
+        <div class="mt-4 p-3 rounded-lg bg-slate-950/70 border border-slate-700 flex items-center justify-between gap-2">
+          <code id="pix-key" class="font-mono-hud text-xs sm:text-sm text-cyan-300 break-all">pereiraanderson0568@gmail.com</code>
+          <button id="btn-copy-pix" class="shrink-0 px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold cursor-pointer">Copiar</button>
+        </div>
+        <a id="wa-confirm" href="https://wa.me/5583998765554" target="_blank" rel="noopener noreferrer" class="mt-4 block w-full text-center py-2.5 rounded-lg bg-emerald-600/25 border border-emerald-400/50 text-emerald-300 hover:bg-emerald-600/40 text-sm font-semibold transition">
+          Enviar Comprovante no WhatsApp (83) 99876-5554
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-container"></div>
+
+  <script>
+    (function () {
+      const terminal = document.getElementById('hud-terminal');
+      const arcWrapper = document.getElementById('arc-wrapper');
+      const arcCoreLabel = document.getElementById('arc-core-label');
+      const reactorCard = document.getElementById('reactor-card');
+      const statusBadge = document.getElementById('status-badge');
+      const statusDesc = document.getElementById('status-desc');
+      const metricIntegrity = document.getElementById('metric-integrity');
+      const metricThreats = document.getElementById('metric-threats');
+      const metricBlocked = document.getElementById('metric-blocked');
+      const btnNeutralize = document.getElementById('btn-neutralize');
+
+      let blockedCount = 142;
+      let activeThreats = 0;
+
+      const alertsData = [
+        { id: 1, title: 'Tentativa de Força Bruta SSH', ip: '185.220.101.44', level: 'resolvido', time: '06:58' },
+        { id: 2, title: 'Varredura de Portas Detectada', ip: '45.155.205.12', level: 'medio', time: '07:10' },
+        { id: 3, title: 'Assinatura de Malware Bloqueada', ip: '192.168.1.42', level: 'critico', time: '07:15' }
+      ];
+
+      function now() {
+        return new Date().toLocaleTimeString('pt-BR', { hour12: false });
+      }
+
+      function addLog(msg, color = 'text-slate-300') {
+        const p = document.createElement('p');
+        p.className = color;
+        p.textContent = '[' + now() + '] ' + msg;
+        terminal.appendChild(p);
+        terminal.scrollTop = terminal.scrollHeight;
+      }
+
+      function toast(msg, type = 'info') {
+        const el = document.createElement('div');
+        const colors = {
+          info: 'bg-cyan-950/90 border border-cyan-400/60 text-cyan-100',
+          danger: 'bg-red-950/90 border border-red-400/60 text-red-100',
+          success: 'bg-emerald-950/90 border border-emerald-400/60 text-emerald-100'
+        };
+        el.className = 'toast ' + (colors[type] || colors.info);
+        el.textContent = msg;
+        document.getElementById('toast-container').appendChild(el);
+        setTimeout(() => el.remove(), 3500);
+      }
+
+      function renderAlerts(filter = 'todos') {
+        const list = document.getElementById('alerts-list');
+        list.innerHTML = '';
+        const filtered = filter === 'todos' ? alertsData : alertsData.filter(a => a.level === filter);
+        filtered.forEach(a => {
+          const badge =
+            a.level === 'critico' ? 'bg-red-500/20 text-red-300 border-red-400/40' :
+            a.level === 'medio' ? 'bg-amber-500/20 text-amber-300 border-amber-400/40' :
+            'bg-emerald-500/20 text-emerald-300 border-emerald-400/40';
+          const card = document.createElement('div');
+          card.className = 'glass-panel rounded-xl p-4 flex flex-wrap items-center justify-between gap-2';
+          card.innerHTML = `
+            <div>
+              <p class="font-semibold text-sm text-slate-100">${a.title}</p>
+              <p class="text-xs font-mono-hud text-slate-400 mt-0.5">Origem: ${a.ip} • ${a.time}</p>
+            </div>
+            <span class="text-[11px] uppercase px-2.5 py-1 rounded border ${badge}">${a.level}</span>
+          `;
+          list.appendChild(card);
+        });
+      }
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+          document.getElementById('tab-' + target).classList.remove('hidden');
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.className = 'tab-btn px-3 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 border border-transparent transition cursor-pointer';
+          });
+          btn.className = 'tab-btn px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 transition cursor-pointer';
+        });
+      });
+
+      // Varredura
+      document.getElementById('btn-scan').addEventListener('click', () => {
+        addLog('Iniciando varredura profunda na sub-rede corporativa...', 'text-cyan-300');
+        toast('Varredura de rede iniciada', 'info');
+        setTimeout(() => addLog('Portas 22, 80, 443, 8080 verificadas — headers CSP validados.', 'text-slate-300'), 700);
+        setTimeout(() => {
+          addLog('Varredura concluída: nenhuma porta exposta indevidamente.', 'text-emerald-400');
+          toast('Varredura concluída sem falhas críticas', 'success');
+        }, 1500);
+      });
+
+      // Simular Ataque
+      document.getElementById('btn-simulate').addEventListener('click', () => {
+        activeThreats += 1;
+        arcWrapper.classList.add('threat-active');
+        reactorCard.classList.add('glass-danger');
+        arcCoreLabel.textContent = 'ALERTA';
+        statusBadge.textContent = 'AMEAÇA ATIVA';
+        statusBadge.className = 'px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-400/50';
+        statusDesc.textContent = 'Intrusão detectada! Ative o escudo para neutralizar imediatamente.';
+        metricIntegrity.textContent = '64%';
+        metricIntegrity.className = 'font-hud text-xl text-red-400 mt-1';
+        metricThreats.textContent = activeThreats;
+        metricThreats.className = 'font-hud text-xl text-red-400 mt-1';
+        btnNeutralize.classList.remove('hidden');
+
+        alertsData.unshift({ id: Date.now(), title: 'Ataque DDoS / Injeção Simulada', ip: '198.51.100.77', level: 'critico', time: now().slice(0,5) });
+        renderAlerts();
+        addLog('ALERTA VERMELHO: Tráfego anômalo detectado de 198.51.100.77!', 'text-red-400');
+        toast('Intrusão detectada no perímetro!', 'danger');
+      });
+
+      // Neutralizar
+      btnNeutralize.addEventListener('click', () => {
+        blockedCount += activeThreats;
+        activeThreats = 0;
+        arcWrapper.classList.remove('threat-active');
+        reactorCard.classList.remove('glass-danger');
+        arcCoreLabel.textContent = '100%';
+        statusBadge.textContent = 'ONLINE';
+        statusBadge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        statusDesc.textContent = 'Perímetro corporativo seguro. Nenhuma intrusão ativa.';
+        metricIntegrity.textContent = '100%';
+        metricIntegrity.className = 'font-hud text-xl text-cyan-300 mt-1';
+        metricThreats.textContent = '0';
+        metricThreats.className = 'font-hud text-xl text-emerald-300 mt-1';
+        metricBlocked.textContent = blockedCount;
+        btnNeutralize.classList.add('hidden');
+        addLog('ESCUDO ATIVADO: Ameaça isolada e IP bloqueado no firewall.', 'text-emerald-400');
+        toast('Ameaça neutralizada com sucesso!', 'success');
+      });
+
+      document.getElementById('btn-clear-log').addEventListener('click', () => {
+        terminal.innerHTML = '';
+        addLog('Terminal limpo.', 'text-slate-400');
+      });
+
+      // Filtros de Alertas
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.filter-btn').forEach(b => {
+            b.className = 'filter-btn px-3 py-1 rounded bg-slate-800 text-slate-300 cursor-pointer';
+          });
+          btn.className = 'filter-btn px-3 py-1 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 cursor-pointer';
+          renderAlerts(btn.dataset.filter);
+        });
+      });
+
+      // Checkout Pix
+      document.querySelectorAll('.buy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const plan = btn.dataset.plan;
+          document.getElementById('selected-plan-text').textContent = 'Plano selecionado: ' + plan;
+          document.getElementById('pix-box').classList.remove('hidden');
+          const msg = encodeURIComponent('Olá! Quero ativar o plano ' + plan + ' do APS IRON-SHIELD.');
+          document.getElementById('wa-confirm').href = 'https://wa.me/5583998765554?text=' + msg;
+          document.getElementById('pix-box').scrollIntoView({ behavior: 'smooth' });
+        });
+      });
+
+      document.getElementById('btn-copy-pix').addEventListener('click', () => {
+        const key = document.getElementById('pix-key').textContent.trim();
+        navigator.clipboard.writeText(key).then(() => {
+          toast('Chave Pix copiada!', 'success');
+        }).catch(() => {
+          toast('Copie manualmente: ' + key, 'info');
+        });
+      });
+
+      renderAlerts();
+    })();
+  </script>
+</body>
+</html>
