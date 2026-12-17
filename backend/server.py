@@ -58,6 +58,27 @@ def _iron_shield_allow(client_ip, bucket):
     _IS_LAST_HIT[key] = now
     return True, 0
 
+
+from pathlib import Path as _IsPath
+import json as _is_json
+import datetime as _is_dt
+
+APS_EVENT_LOG_FILE = _IsPath(__file__).resolve().parent.parent / "data" / "events.jsonl"
+APS_EVENT_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+def _log_event(kind, title, details=""):
+    try:
+        entry = {
+            "ts": _is_dt.datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+            "kind": kind,
+            "title": title,
+            "details": details,
+        }
+        with APS_EVENT_LOG_FILE.open("a", encoding="utf-8") as f:
+            f.write(_is_json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
 class IronShieldHandler(BaseHTTPRequestHandler):
     def _send_json(self, code: int, payload: dict):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -85,6 +106,19 @@ class IronShieldHandler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True})
 
     def do_GET(self):
+        if self.path == "/api/logs":
+            lines = APS_EVENT_LOG_FILE.read_text(encoding="utf-8").splitlines()[-20:] if APS_EVENT_LOG_FILE.exists() else []
+            items = []
+            for ln in lines:
+                try:
+                    items.append(_is_json.loads(ln))
+                except Exception:
+                    pass
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(_is_json.dumps({"ok": True, "events": items}, ensure_ascii=False).encode("utf-8"))
+            return
         path = self.path.split("?", 1)[0]
         if path in ("/", "/index.html"):
             self._send_html(BASE_DIR / "index.html")
