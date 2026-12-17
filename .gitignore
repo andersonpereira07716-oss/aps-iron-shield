@@ -1,2 +1,7 @@
 .env
 data/
+backend/server.py.bak
+backend/__pycache__/
+*.pyc
+data/iron_shield.db
+data/events.jsonl
