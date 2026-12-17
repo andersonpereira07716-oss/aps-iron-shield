@@ -563,5 +563,58 @@ async function ironShieldPost(endpoint, payload) {
   <pre id="aps-live-logs" style="margin:0;padding:12px;border-radius:10px;background:rgba(2,6,23,0.8);color:#94a3b8;font-size:12px;overflow-x:auto;white-space:pre-wrap;min-height:48px;">Clique em "Atualizar Logs" para ler os últimos eventos registrados em data/events.jsonl.</pre>
 </section>
 
+
+<!-- APS IRON-SHIELD HUD CONTROLS & COMMERCIAL -->
+<section id="aps-hud-upgrade" style="margin-top:20px;padding:16px;border:1px solid #1e293b;border-radius:10px;background:#0f172a;color:#e2e8f0;font-family:system-ui,sans-serif;">
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+    <select id="hud-kind" style="padding:8px;border-radius:6px;background:#020617;color:#f8fafc;border:1px solid #334155;">
+      <option value="">Tipo (todos)</option>
+      <option value="alert">alert</option>
+      <option value="scan">scan</option>
+    </select>
+    <select id="hud-sev" style="padding:8px;border-radius:6px;background:#020617;color:#f8fafc;border:1px solid #334155;">
+      <option value="">Severidade (todas)</option>
+      <option value="info">info</option>
+      <option value="low">low</option>
+      <option value="medium">medium</option>
+      <option value="high">high</option>
+      <option value="critical">critical</option>
+    </select>
+    <input id="hud-q" type="text" placeholder="Buscar IP, título ou detalhe..." style="flex:1;min-width:180px;padding:8px;border-radius:6px;background:#020617;color:#f8fafc;border:1px solid #334155;" />
+    <button id="hud-refresh" type="button" style="padding:8px 14px;border-radius:6px;border:0;background:#0284c7;color:#fff;font-weight:600;cursor:pointer;">Atualizar Painel</button>
+  </div>
+  <pre id="hud-stats-box" style="background:#020617;padding:10px;border-radius:6px;overflow:auto;font-size:12px;border:1px solid #1e293b;">Carregando estatísticas...</pre>
+  <pre id="hud-logs-box" style="background:#020617;padding:10px;border-radius:6px;max-height:260px;overflow:auto;font-size:12px;border:1px solid #1e293b;">Carregando logs...</pre>
+  <div style="margin-top:12px;padding-top:10px;border-top:1px solid #1e293b;font-size:13px;display:flex;flex-wrap:wrap;gap:14px;">
+    <span><strong>Pix:</strong> pereiraanderson0568@gmail.com</span>
+    <span><strong>WhatsApp:</strong> (83) 99876-5554</span>
+  </div>
+  <script>
+    (function(){
+      async function loadHud(){
+        const kind = encodeURIComponent(document.getElementById("hud-kind")?.value || "");
+        const sev = encodeURIComponent(document.getElementById("hud-sev")?.value || "");
+        const q = encodeURIComponent(document.getElementById("hud-q")?.value || "");
+        try {
+          const [stRes, lgRes] = await Promise.all([
+            fetch("/api/stats"),
+            fetch(`/api/logs?kind=${kind}&severity=${sev}&q=${q}&limit=30`)
+          ]);
+          const stData = await stRes.json();
+          const lgData = await lgRes.json();
+          const stBox = document.getElementById("hud-stats-box");
+          const lgBox = document.getElementById("hud-logs-box");
+          if (stBox) stBox.textContent = JSON.stringify(stData.stats || stData, null, 2);
+          if (lgBox) lgBox.textContent = JSON.stringify(lgData.events || lgData, null, 2);
+        } catch (err) {
+          console.error("HUD refresh error:", err);
+        }
+      }
+      document.getElementById("hud-refresh")?.addEventListener("click", loadHud);
+      loadHud();
+    })();
+  </script>
+</section>
+
 </body>
 </html>

@@ -5,3 +5,4 @@ backend/__pycache__/
 *.pyc
 data/iron_shield.db
 data/events.jsonl
+.bak_hud/
