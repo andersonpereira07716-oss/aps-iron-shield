@@ -141,6 +141,7 @@ class IronShieldHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/alert":
+            _log_event("alert", "Alerta enviado", self.client_address[0])
             title = data.get("title", "Evento de segurança")
             ip = data.get("ip", "N/A")
             level = data.get("level", "medio")
@@ -160,6 +161,7 @@ class IronShieldHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/scan":
+            _log_event("scan", "Varredura executada", self.client_address[0])
             target = data.get("target", "127.0.0.1")
             ports = data.get("ports", [22, 80, 443, 8080, 8081])[:20]
             open_ports = []
