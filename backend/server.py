@@ -1,4 +1,5 @@
 import os
+import hmac
 import json
 import socket
 import urllib.parse
@@ -199,14 +200,28 @@ def _authorized_up(handler):
     return provided == _API_KEY_UP
 # === FIM BLOCO UPGRADE ===
 
+
+ALLOWED_ORIGINS = {"https://aps-next-app.surge.sh"}
+
+def _write_security_headers(handler, origin: str | None = None):
+    req_origin = (origin if origin is not None else handler.headers.get("Origin", "")).strip()
+    if req_origin in ALLOWED_ORIGINS:
+        handler.send_header("Access-Control-Allow-Origin", req_origin)
+        handler.send_header("Vary", "Origin")
+    else:
+        handler.send_header("Vary", "Origin")
+    handler.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+    handler.send_header("Access-Control-Allow-Headers", "Content-Type, X-API-Key")
+    handler.send_header("X-Content-Type-Options", "nosniff")
+    handler.send_header("Cache-Control", "no-store")
+    handler.send_header("Referrer-Policy", "no-referrer")
+
 class IronShieldHandler(BaseHTTPRequestHandler):
     def _send_json(self, code: int, payload: dict):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-API-Key")
+        _write_security_headers(self)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -334,52 +349,3 @@ if __name__ == "__main__":
     server = HTTPServer(("0.0.0.0", port), IronShieldHandler)
     print(f"APS IRON-SHIELD rodando em http://127.0.0.1:{port}")
     server.serve_forever()
-
-
-# === APS IRON-SHIELD HARDENING PATCH ===
-import hmac
-import time
-from collections import defaultdict, deque
-
-ALLOWED_ORIGINS = {
-    "https://aps-next-app.surge.sh",
-}
-MAX_BODY_BYTES = 65536
-RATE_LIMIT_MAX = 20
-RATE_LIMIT_WINDOW_SEC = 60
-_RATE_BUCKETS = defaultdict(deque)
-
-def _client_ip(handler):
-    xff = handler.headers.get("X-Forwarded-For", "")
-    if xff:
-        return xff.split(",")[0].strip()
-    return handler.client_address[0] if handler.client_address else "unknown"
-
-def _allow_rate(ip: str) -> bool:
-    now = time.monotonic()
-    q = _RATE_BUCKETS[ip]
-    while q and (now - q[0]) > RATE_LIMIT_WINDOW_SEC:
-        q.popleft()
-    if len(q) >= RATE_LIMIT_MAX:
-        return False
-    q.append(now)
-    return True
-
-def _constant_time_key_ok(provided: str, expected: str) -> bool:
-    if not provided or not expected:
-        return False
-    return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
-
-def _apply_cors_and_headers(handler, status_code: int, extra_headers: dict | None = None):
-    origin = handler.headers.get("Origin", "")
-    if origin in ALLOWED_ORIGINS:
-        handler.send_header("Access-Control-Allow-Origin", origin)
-        handler.send_header("Vary", "Origin")
-    handler.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-    handler.send_header("Access-Control-Allow-Headers", "Content-Type, X-API-Key")
-    handler.send_header("X-Content-Type-Options", "nosniff")
-    handler.send_header("Cache-Control", "no-store")
-    handler.send_header("Referrer-Policy", "no-referrer")
-    if extra_headers:
-        for k, v in extra_headers.items():
-            handler.send_header(k, v)
