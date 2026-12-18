@@ -197,7 +197,8 @@ def _authorized_up(handler):
     auth_hdr = (handler.headers.get("Authorization") or "").strip()
     if auth_hdr.lower().startswith("bearer "):
         provided = auth_hdr[7:].strip()
-    return provided == _API_KEY_UP
+    if not provided or not _API_KEY_UP: return False
+    return hmac.compare_digest(provided.encode("utf-8"), _API_KEY_UP.encode("utf-8"))
 # === FIM BLOCO UPGRADE ===
 
 
