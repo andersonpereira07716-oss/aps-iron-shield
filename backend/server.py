@@ -206,7 +206,7 @@ class IronShieldHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-API-Key")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -235,17 +235,11 @@ class IronShieldHandler(BaseHTTPRequestHandler):
                 q=(_qs.get("q", [""])[0]).strip(),
                 limit=(_qs.get("limit", ["50"])[0]).strip(),
             )
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(_js_up.dumps({"ok": True, "count": len(_rows), "events": _rows}, ensure_ascii=False).encode("utf-8"))
+            self._send_json(200, {"ok": True, "count": len(_rows), "events": _rows})
             return
         if _parsed_up.path == "/api/stats":
             _, _stats = _query_events_up(limit=1)
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(_js_up.dumps({"ok": True, "stats": _stats}, ensure_ascii=False).encode("utf-8"))
+            self._send_json(200, {"ok": True, "stats": _stats})
             return
         if self.path == "/api/logs":
             lines = APS_EVENT_LOG_FILE.read_text(encoding="utf-8").splitlines()[-20:] if APS_EVENT_LOG_FILE.exists() else []
@@ -273,10 +267,7 @@ class IronShieldHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not _authorized_up(self):
-            self.send_response(401)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(_js_up.dumps({"ok": False, "error": "Unauthorized: invalid or missing API key"}, ensure_ascii=False).encode("utf-8"))
+            self._send_json(401, {"ok": False, "error": "Unauthorized: invalid or missing API key"})
             return
         path = self.path.split("?", 1)[0]
         length = int(self.headers.get("Content-Length", 0))
